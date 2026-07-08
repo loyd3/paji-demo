@@ -37,7 +37,44 @@ paji/
 | MySQL | 3306 | **3307** | 数据持久化 |
 | Redis | 6379 | **6380** | 缓存（预留） |
 
-## Docker 部署
+## 云端展示（前端静态站）
+
+设计页 / Live2D / 平面 / 3D 预览可独立托管。保存稿、下单、管理后台仍依赖后端 API。
+
+### 方案 A：Vercel（推荐，免费长期公网）
+
+1. 打开终端执行：
+
+```bash
+npm run deploy:web
+```
+
+2. 首次会弹出浏览器登录 Vercel；登录完成后自动得到类似  
+   `https://xxx.vercel.app` 的永久演示地址。
+
+本地也可在 Vercel 网站 Import 本仓库，Root Directory 选 `frontend`。
+
+### 方案 B：临时公网隧道（本机在线时分享）
+
+```bash
+npm run build
+npm run preview --prefix frontend -- --host 0.0.0.0 --port 4173
+# 另开终端：
+npx --yes cloudflared@latest tunnel --url http://127.0.0.1:4173
+```
+
+会生成 `https://xxxx.trycloudflare.com`，关终端即失效。
+
+### 方案 C：全栈上云（含登录 / 下单）
+
+需要一台带 Docker 的云主机（阿里云 / 腾讯云 / Railway 等）：
+
+```bash
+docker compose up -d --build
+# 开放 9088（前端）与 9080（可选直接打网关）
+```
+
+## Docker 本地部署
 
 ### 全栈 Docker（推荐）
 
@@ -80,4 +117,4 @@ npm run dev
 
 - **前端**：Vue 3、Fabric.js、Three.js、Vite、Axios
 - **后端**：Spring Boot 3.2、Spring Cloud Gateway、JPA、MySQL
-- **部署**：Docker Compose、Nginx、多阶段构建
+- **部署**：Docker Compose、Nginx、Vercel / Cloudflare Tunnel

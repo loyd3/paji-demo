@@ -1,10 +1,11 @@
 <script setup>
 import { ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { authApi } from '../../api/index.js';
 import PasswordInput from '../../components/PasswordInput.vue';
 
 const router = useRouter();
+const route = useRoute();
 const username = ref('admin');
 const password = ref('123456');
 const error = ref('');
@@ -19,7 +20,8 @@ async function login() {
     localStorage.setItem('paji_role', res.data.role);
     localStorage.setItem('paji_username', res.data.username);
     if (res.data.role === 'admin') {
-      router.push('/admin/dashboard');
+      const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '';
+      router.push(redirect.startsWith('/admin') ? redirect : '/admin/dashboard');
     } else {
       router.push('/');
     }

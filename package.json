@@ -5,6 +5,9 @@
   "scripts": {
     "dev": "npm run dev --prefix frontend",
     "build": "npm run build --prefix frontend",
+    "preview": "npm run preview --prefix frontend",
+    "deploy:web": "npm run build --prefix frontend && npx --yes vercel@latest deploy --prod --cwd frontend",
+    "deploy:web:preview": "npm run build --prefix frontend && npx --yes vercel@latest deploy --cwd frontend",
     "docker:up": "docker compose up -d --build",
     "docker:hybrid": "powershell -ExecutionPolicy Bypass -File scripts/deploy-hybrid.ps1",
     "docker:down": "docker compose down && docker compose -f docker-compose.hybrid.yml down",

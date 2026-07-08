@@ -7,7 +7,7 @@ import {
   MASCOT_TIPS,
   PRODUCT_TYPES,
   SIZE_OPTIONS,
-  STICKERS,
+  TEXT_DEFAULTS,
 } from '../config.js';
 import { catalogApi, designApi, orderApi } from '../api/index.js';
 import { useOrderPricing } from '../composables/useOrderPricing.js';
@@ -59,12 +59,7 @@ const tabs = [
   { id: 'order', label: '下单', icon: '🛒' },
 ];
 
-/** 手机端设计 Tab 内：画布 / 工具 分段切换 */
-const designSection = ref('canvas');
-
-watch(activeTab, (tab) => {
-  if (tab === 'design') designSection.value = 'canvas';
-});
+const isDesignTab = computed(() => activeTab.value === 'design');
 
 function applyCanvasDisplaySize() {
   const map = { '32': 320, '58': 400, '75': 500 };
@@ -75,18 +70,11 @@ function applyCanvasDisplaySize() {
   badgeCanvas.value?.setDisplaySize(px);
 }
 
-watch([isMobile, sizeId, designSection], () => {
-  if (designSection.value === 'canvas' || !isMobile.value) {
-    applyCanvasDisplaySize();
+watch([isMobile, sizeId, activeTab], () => {
+  if (activeTab.value === 'design') {
+    requestAnimationFrame(applyCanvasDisplaySize);
   }
 });
-
-const showDesignCanvas = computed(() =>
-  activeTab.value === 'design' && (!isMobile.value || designSection.value === 'canvas'),
-);
-const showDesignTools = computed(() =>
-  activeTab.value === 'design' && (!isMobile.value || designSection.value === 'tools'),
-);
 
 onMounted(async () => {
   window.addEventListener('resize', applyCanvasDisplaySize);
@@ -120,13 +108,12 @@ function onUpload(e) {
 }
 
 function applyTemplate(tpl) {
+  badgeCanvas.value?.applyTemplate(tpl);
   bgColor.value = tpl.bg;
   textColor.value = tpl.text;
-  badgeCanvas.value?.applyTemplate(tpl);
-}
-
-function addSticker(sticker) {
-  badgeCanvas.value?.addImageFromUrl(sticker.url, { cover: false, scale: 0.28 });
+  textContent.value = tpl.sample;
+  textSize.value = TEXT_DEFAULTS.fontSize;
+  textFont.value = TEXT_DEFAULTS.fontFamily;
 }
 
 async function saveDesign() {
@@ -188,8 +175,7 @@ function downloadPng() {
         </div>
       </div>
       <div class="header-actions header-actions--desktop">
-        <router-link to="/live2d" class="btn btn-ghost">Live2D 工坊</router-link>
-        <router-link to="/admin" class="btn btn-ghost">管理后台</router-link>
+        <router-link :to="{ name: 'live2d-studio' }" class="btn btn-ghost">Live2D 工坊</router-link>
         <button type="button" class="btn btn-ghost" @click="saveDesign" :disabled="loading">保存稿</button>
         <button type="button" class="btn btn-ghost" @click="downloadPng">下载</button>
         <button type="button" class="btn btn-primary" @click="submitOrder" :disabled="loading">
@@ -201,8 +187,7 @@ function downloadPng() {
           下单 ¥{{ pricing.total }}
         </button>
         <template #menu="{ close }">
-          <router-link to="/live2d" class="mobile-menu-item" @click="close">Live2D 工坊</router-link>
-          <router-link to="/admin" class="mobile-menu-item" @click="close">管理后台</router-link>
+          <router-link :to="{ name: 'live2d-studio' }" class="mobile-menu-item" @click="close">Live2D 工坊</router-link>
           <button type="button" class="mobile-menu-item" :disabled="loading" @click="saveDesign(); close()">保存设计稿</button>
           <button type="button" class="mobile-menu-item" @click="downloadPng(); close()">下载 PNG</button>
         </template>
@@ -211,27 +196,8 @@ function downloadPng() {
 
     <MascotGuide :tip="MASCOT_TIPS[tipIndex]" :compact="isMobile" />
 
-    <div v-if="isMobile && activeTab === 'design'" class="mobile-segment">
-      <button
-        type="button"
-        class="mobile-segment-btn"
-        :class="{ active: designSection === 'canvas' }"
-        @click="designSection = 'canvas'"
-      >
-        🎨 画布
-      </button>
-      <button
-        type="button"
-        class="mobile-segment-btn"
-        :class="{ active: designSection === 'tools' }"
-        @click="designSection = 'tools'"
-      >
-        🛠 工具
-      </button>
-    </div>
-
     <main class="workspace" :class="`tab-${activeTab}`">
-      <aside v-show="showDesignTools" class="panel panel-tools">
+      <aside v-show="isDesignTab" class="panel panel-tools">
         <section class="tool-section">
           <h2>商品类型</h2>
           <div class="chip-group">
@@ -264,25 +230,13 @@ function downloadPng() {
           </div>
         </section>
 
-        <section class="tool-section">
+        <section class="tool-section mobile-tools-hide-dup">
           <h2>素材</h2>
           <label class="btn btn-block btn-secondary file-label">
             <input type="file" accept="image/*" hidden @change="onUpload" />
             上传推し图
           </label>
           <button type="button" class="btn btn-block btn-secondary" @click="addText()">添加文字</button>
-          <!-- <div class="sticker-grid">
-            <button
-              v-for="s in STICKERS"
-              :key="s.id"
-              type="button"
-              class="sticker-btn"
-              :title="s.name"
-              @click="addSticker(s)"
-            >
-              <img :src="s.url" :alt="s.name" />
-            </button>
-          </div> -->
         </section>
 
         <section v-if="isTextSelected" class="tool-section">
@@ -321,7 +275,7 @@ function downloadPng() {
           </label>
         </section>
 
-        <section class="tool-section">
+        <section class="tool-section mobile-tools-hide-dup">
           <h2>图层</h2>
           <div class="layer-actions">
             <button type="button" class="btn btn-ghost" @click="badgeCanvas?.bringActiveToFront()">置顶</button>
@@ -331,7 +285,7 @@ function downloadPng() {
         </section>
       </aside>
 
-      <div v-show="showDesignCanvas" class="canvas-area">
+      <div v-show="isDesignTab" class="canvas-area">
         <div v-if="isMobile" class="mobile-preview-strip">
           <div class="mobile-preview-thumb">
             <img v-if="previewUrl" :src="previewUrl" alt="实时稿" />
@@ -350,6 +304,26 @@ function downloadPng() {
         <p class="canvas-caption">
           {{ productType === 'badge' ? '圆形吧唧' : '亚克力立牌' }} · {{ pricing.sizeOption.mm }}mm
         </p>
+
+        <div v-if="isMobile" class="mobile-quick-tools">
+          <div class="mobile-quick-row mobile-quick-row--upload">
+            <label class="btn btn-secondary btn-sm file-label">
+              <input type="file" accept="image/*" hidden @change="onUpload" />
+              上传推し图
+            </label>
+          </div>
+          <div class="mobile-quick-row mobile-quick-row--text">
+            <button type="button" class="btn btn-secondary btn-sm" @click="addText()">添加文字</button>
+            <button type="button" class="btn btn-ghost btn-sm" @click="badgeCanvas?.bringActiveToFront()">置顶</button>
+            <button type="button" class="btn btn-ghost btn-sm" @click="badgeCanvas?.sendActiveToBack()">置底</button>
+            <button type="button" class="btn btn-ghost btn-sm btn-danger" @click="badgeCanvas?.removeActiveObject()">删除</button>
+          </div>
+          <div v-if="isTextSelected" class="mobile-quick-row mobile-quick-row--text-style">
+            <input v-model="textContent" class="mobile-text-input" type="text" placeholder="文字内容" />
+            <input v-model="textColor" class="mobile-text-color" type="color" title="文字颜色" />
+            <input v-model.number="textSize" class="mobile-text-size" type="range" min="12" max="120" :title="`字号 ${textSize}`" />
+          </div>
+        </div>
       </div>
 
       <div v-show="activeTab === 'flat'" class="flat-view-area">
@@ -372,7 +346,9 @@ function downloadPng() {
           @toggle-auto="toggleScene3dAutoRotate"
         />
         <div ref="sceneRef" class="scene-container"></div>
-        <p class="canvas-caption">Three.js 3D · 拖拽旋转缩放 · 可暂停自动旋转</p>
+        <p class="canvas-caption">
+          {{ isMobile ? '单指旋转 · 双指缩放 · 可暂停自动旋转' : 'Three.js 3D · 拖拽旋转缩放 · 可暂停自动旋转' }}
+        </p>
       </div>
 
       <aside v-show="activeTab === 'order'" class="panel panel-order">

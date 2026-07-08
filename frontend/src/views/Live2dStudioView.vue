@@ -1,11 +1,13 @@
 <script setup>
 import { ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
 import MascotGuide from '../components/MascotGuide.vue';
 import MobileTabBar from '../components/MobileTabBar.vue';
 import MobileHeaderActions from '../components/MobileHeaderActions.vue';
 import { useLive2dStudio } from '../composables/useLive2dStudio.js';
 import { useBreakpoint } from '../composables/useBreakpoint.js';
 
+const router = useRouter();
 const studio = useLive2dStudio();
 const { isMobile } = useBreakpoint();
 const {
@@ -15,6 +17,7 @@ const {
   tipIndex,
   tips,
   presets,
+  stageBgs,
   presetId,
   motions,
   expressions,
@@ -23,21 +26,36 @@ const {
   paramValues,
   availableParams,
   followPointer,
+  breathEnabled,
+  zoom,
+  stageBg,
+  customModelUrl,
   configJson,
   loadPreset,
+  loadCustomUrl,
   setParam,
   resetParams,
   playMotion,
   applyExpression,
   clearExpression,
+  randomExpression,
   onStagePointerMove,
+  setZoom,
+  applyStageBg,
+  nudgeModel,
+  resetView,
+  captureScreenshot,
   saveToLocal,
   loadFromLocal,
   downloadConfig,
+  importConfigText,
+  refreshStage,
 } = studio;
 
 const toast = ref('');
 const mobileTab = ref('stage');
+const importText = ref('');
+const configFileRef = ref(null);
 
 const mobileTabs = [
   { id: 'stage', label: '预览', icon: '👁' },
@@ -49,9 +67,14 @@ const mobileTabs = [
 watch(mobileTab, (tab) => {
   if (tab === 'stage') {
     requestAnimationFrame(() => {
-      window.dispatchEvent(new Event('resize'));
+      refreshStage();
+      setTimeout(() => refreshStage(), 120);
     });
   }
+});
+
+watch(isMobile, () => {
+  requestAnimationFrame(() => refreshStage());
 });
 
 function showToast(msg) {
@@ -59,13 +82,20 @@ function showToast(msg) {
   setTimeout(() => { toast.value = ''; }, 2500);
 }
 
+function goDesigner() {
+  // 强制走命名路由，避免 SPA history / 相对路径卡住
+  router.push({ name: 'designer' }).catch(() => {
+    window.location.assign('/');
+  });
+}
+
 function onSave() {
   saveToLocal();
   showToast('配置已保存到浏览器本地 ♡');
 }
 
-function onRestore() {
-  if (loadFromLocal()) showToast('已恢复上次配置');
+async function onRestore() {
+  if (await loadFromLocal()) showToast('已恢复上次配置');
   else showToast('暂无本地配置');
 }
 
@@ -75,31 +105,61 @@ function copyConfig() {
   });
 }
 
+async function onLoadCustom() {
+  const ok = await loadCustomUrl();
+  showToast(ok ? '自定义模型已加载' : '自定义模型加载失败');
+}
+
+async function onImportPaste() {
+  const ok = await importConfigText(importText.value);
+  showToast(ok ? '已导入配置' : '配置 JSON 格式不正确');
+}
+
+function onImportFile(e) {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async () => {
+    const ok = await importConfigText(String(reader.result || ''));
+    showToast(ok ? '已导入配置文件' : '配置文件无效');
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+}
+
+function onScreenshot() {
+  const ok = captureScreenshot();
+  showToast(ok ? '已导出舞台截图 PNG' : '截图失败');
+}
+
 const showStage = (panel) => !isMobile.value || mobileTab.value === panel;
 </script>
 
 <template>
   <div class="app live2d-app">
     <header class="header">
-      <div class="header-brand">
+      <button type="button" class="header-brand header-brand-link" @click="goDesigner">
         <span class="logo">L2D</span>
         <div>
           <h1>Live2D 形象工坊</h1>
           <p>形象装配 · 动作预览 · 参数调节 · 配置导出</p>
         </div>
-      </div>
+      </button>
       <div class="header-actions header-actions--desktop">
-        <router-link to="/" class="btn btn-ghost">← 谷子设计</router-link>
+        <button type="button" class="btn btn-ghost" @click="goDesigner">← 谷子设计</button>
         <button type="button" class="btn btn-ghost" @click="onRestore">恢复配置</button>
         <button type="button" class="btn btn-ghost" @click="onSave">保存配置</button>
+        <button type="button" class="btn btn-ghost" @click="onScreenshot">截图</button>
         <button type="button" class="btn btn-primary" @click="downloadConfig">导出 JSON</button>
       </div>
       <MobileHeaderActions class="header-actions--mobile">
+        <button type="button" class="btn btn-ghost btn-compact" @click="goDesigner">← 返回</button>
         <button type="button" class="btn btn-primary btn-compact" @click="downloadConfig">导出</button>
         <template #menu="{ close }">
-          <router-link to="/" class="mobile-menu-item" @click="close">← 谷子设计</router-link>
+          <button type="button" class="mobile-menu-item" @click="goDesigner(); close()">← 谷子设计</button>
           <button type="button" class="mobile-menu-item" @click="onRestore(); close()">恢复配置</button>
           <button type="button" class="mobile-menu-item" @click="onSave(); close()">保存配置</button>
+          <button type="button" class="mobile-menu-item" @click="onScreenshot(); close()">截图 PNG</button>
           <button type="button" class="mobile-menu-item" @click="copyConfig(); close()">复制 JSON</button>
         </template>
       </MobileHeaderActions>
@@ -111,7 +171,7 @@ const showStage = (panel) => !isMobile.value || mobileTab.value === panel;
       <aside v-show="showStage('tools')" class="panel panel-tools">
         <section class="tool-section">
           <h2>形象库</h2>
-          <p class="section-hint">选择预设模型（Cubism 官方 Sample）</p>
+          <p class="section-hint">官方 Sample 模型，可随时切换</p>
           <div class="live2d-preset-grid">
             <button
               v-for="p in presets"
@@ -128,6 +188,16 @@ const showStage = (panel) => !isMobile.value || mobileTab.value === panel;
               </div>
             </button>
           </div>
+        </section>
+
+        <section class="tool-section">
+          <h2>自定义模型 URL</h2>
+          <p class="section-hint">粘贴可公开访问的 .model3.json 地址</p>
+          <label class="field">
+            <span>模型地址</span>
+            <input v-model="customModelUrl" type="url" placeholder="https://.../Xxx.model3.json" />
+          </label>
+          <button type="button" class="btn btn-block btn-secondary" @click="onLoadCustom">加载自定义模型</button>
         </section>
 
         <section class="tool-section">
@@ -161,6 +231,7 @@ const showStage = (panel) => !isMobile.value || mobileTab.value === panel;
             >
               {{ exp }}
             </button>
+            <button type="button" class="chip" @click="randomExpression">随机表情</button>
             <button
               v-if="activeExpression"
               type="button"
@@ -179,27 +250,65 @@ const showStage = (panel) => !isMobile.value || mobileTab.value === panel;
             <input v-model="followPointer" type="checkbox" />
             <span>{{ isMobile ? '触摸跟随视线' : '鼠标跟随视线' }}</span>
           </label>
-          <p class="section-hint">点击角色身体区域可触发 Tap 动作</p>
+          <label class="toggle-row">
+            <input v-model="breathEnabled" type="checkbox" />
+            <span>自动呼吸动画</span>
+          </label>
+          <p class="section-hint">点身体触发 Tap；点头切换随机表情</p>
         </section>
       </aside>
 
       <div v-show="showStage('stage')" class="live2d-stage-area">
+        <div class="live2d-stage-toolbar">
+          <button type="button" class="btn btn-ghost btn-sm" @click="setZoom(Math.max(0.45, zoom - 0.1))">−</button>
+          <input
+            :value="zoom"
+            class="live2d-zoom"
+            type="range"
+            min="0.45"
+            max="2.4"
+            step="0.05"
+            @input="setZoom(Number($event.target.value))"
+          />
+          <button type="button" class="btn btn-ghost btn-sm" @click="setZoom(Math.min(2.4, zoom + 0.1))">+</button>
+          <button type="button" class="btn btn-ghost btn-sm" @click="nudgeModel(-20, 0)">←</button>
+          <button type="button" class="btn btn-ghost btn-sm" @click="nudgeModel(20, 0)">→</button>
+          <button type="button" class="btn btn-ghost btn-sm" @click="resetView">复位</button>
+          <button type="button" class="btn btn-ghost btn-sm" @click="onScreenshot">截图</button>
+        </div>
+
+        <div class="live2d-bg-row">
+          <button
+            v-for="bg in stageBgs"
+            :key="bg.id"
+            type="button"
+            class="live2d-bg-chip"
+            :class="{ active: stageBg === bg.value }"
+            :style="{ '--chip-bg': bg.value === 'transparent' ? '#333' : bg.value }"
+            @click="applyStageBg(bg.value)"
+          >
+            {{ bg.label }}
+          </button>
+        </div>
+
         <div
           ref="stageRef"
           class="live2d-stage"
           @pointermove="onStagePointerMove"
+          @pointerdown="onStagePointerMove"
         >
+          <div class="live2d-canvas-host" aria-hidden="true"></div>
           <div v-if="loading" class="live2d-overlay">
             <span class="live2d-spinner" />
             <p>加载模型中…</p>
           </div>
           <div v-else-if="loadError" class="live2d-overlay live2d-overlay--error">
             <p>{{ loadError }}</p>
-            <button type="button" class="btn btn-secondary" @click="loadPreset(presetId)">重试</button>
+            <button type="button" class="btn btn-secondary" @click="loadPreset(presetId === 'custom' ? 'haru' : presetId)">重试</button>
           </div>
         </div>
         <p class="canvas-caption">
-          {{ isMobile ? '手指滑动跟眼 · 点击身体触发动作' : '拖拽移动鼠标跟眼 · 点击身体触发动作' }}
+          {{ isMobile ? '手指滑动跟眼 · 点身体/头触发互动' : '拖拽移动鼠标跟眼 · 点身体/头触发互动' }}
         </p>
       </div>
 
@@ -235,16 +344,22 @@ const showStage = (panel) => !isMobile.value || mobileTab.value === panel;
             <pre class="live2d-config-pre">{{ configJson || '{\n  "loading": true\n}' }}</pre>
             <button type="button" class="btn btn-block btn-secondary" @click="copyConfig">复制 JSON</button>
             <button type="button" class="btn btn-block btn-primary" style="margin-top:0.5rem" @click="downloadConfig">导出 JSON 文件</button>
+            <button type="button" class="btn btn-block btn-ghost" style="margin-top:0.5rem" @click="onScreenshot">导出舞台截图</button>
           </section>
 
-          <section class="tool-section live2d-roadmap mobile-only-hide">
-            <h2>后续扩展</h2>
-            <ul>
-              <li>上传 .model3.json 模型包</li>
-              <li>简易动作时间轴关键帧</li>
-              <li>与吧唧设计稿配件联动</li>
-              <li>后端存库 + 管理审核</li>
-            </ul>
+          <section class="tool-section">
+            <h2>导入配置</h2>
+            <textarea
+              v-model="importText"
+              class="live2d-import-area"
+              rows="6"
+              placeholder="粘贴 paji-live2d JSON 配置…"
+            />
+            <button type="button" class="btn btn-block btn-secondary" @click="onImportPaste">从文本导入</button>
+            <label class="btn btn-block btn-ghost file-label" style="margin-top:0.5rem">
+              <input ref="configFileRef" type="file" accept="application/json,.json" hidden @change="onImportFile" />
+              从文件导入
+            </label>
           </section>
         </template>
       </aside>
@@ -259,6 +374,30 @@ const showStage = (panel) => !isMobile.value || mobileTab.value === panel;
 </template>
 
 <style scoped>
+.header-brand-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  text-decoration: none;
+  color: inherit;
+  min-width: 0;
+  flex: 1;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+}
+
+.header-brand-link:hover .logo {
+  transform: scale(1.05);
+}
+
+.header-brand-link .logo {
+  transition: transform 0.15s ease;
+}
+
 .section-hint {
   font-size: 0.75rem;
   color: var(--text-muted);
@@ -281,14 +420,57 @@ const showStage = (panel) => !isMobile.value || mobileTab.value === panel;
   height: 18px;
 }
 
-.live2d-roadmap ul {
-  font-size: 0.78rem;
-  color: var(--text-muted);
-  padding-left: 1.1rem;
-  line-height: 1.6;
+.live2d-stage-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 720px;
+  margin-bottom: 0.45rem;
 }
 
-.live2d-roadmap li + li {
-  margin-top: 0.25rem;
+.live2d-zoom {
+  width: min(140px, 30vw);
+  accent-color: var(--accent);
+}
+
+.live2d-bg-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  justify-content: center;
+  margin-bottom: 0.55rem;
+}
+
+.live2d-bg-chip {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.28rem 0.7rem;
+  font-size: 0.72rem;
+  color: var(--text);
+  background: color-mix(in srgb, var(--chip-bg) 70%, #000 30%);
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.live2d-bg-chip.active {
+  border-color: var(--accent);
+  box-shadow: var(--glow);
+}
+
+.live2d-import-area {
+  width: 100%;
+  min-height: 120px;
+  margin-bottom: 0.55rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: #120c1c;
+  color: #e9d5ff;
+  padding: 0.65rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.72rem;
+  resize: vertical;
 }
 </style>

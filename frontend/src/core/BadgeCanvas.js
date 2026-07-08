@@ -106,12 +106,25 @@ export class BadgeCanvas {
     return text;
   }
 
+  clearTextObjects() {
+    const toRemove = this.canvas.getObjects().filter(isTextObject);
+    for (const obj of toRemove) {
+      this.canvas.remove(obj);
+    }
+    this.canvas.discardActiveObject();
+    this.#emitSelection(null);
+    this.render();
+    this.#emitDesignChange();
+  }
+
   applyTemplate(template) {
+    this.clearTextObjects();
     this.setBackgroundColor(template.bg);
     const text = this.addText({
       content: template.sample,
       fill: template.text,
       fontFamily: TEXT_DEFAULTS.fontFamily,
+      fontSize: TEXT_DEFAULTS.fontSize,
     });
     return text;
   }

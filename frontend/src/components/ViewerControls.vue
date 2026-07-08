@@ -9,8 +9,8 @@ const emit = defineEmits(['reset', 'flip-h', 'flip-v', 'toggle-auto']);
 
 <template>
   <div class="viewer-controls">
-    <button type="button" class="vc-btn" title="拖拽旋转" disabled>
-      {{ mode === '3d' ? '🖱️ 拖拽旋转' : '🖱️ 拖拽旋转' }}
+    <button type="button" class="vc-btn" title="旋转" disabled>
+      {{ mode === '3d' ? '✋ 单指旋转' : '🖱️ 拖拽旋转' }}
     </button>
     <button type="button" class="vc-btn" title="水平翻转" @click="emit('flip-h')">↔ 翻转</button>
     <button type="button" class="vc-btn" title="垂直翻转" @click="emit('flip-v')">↕ 翻转</button>

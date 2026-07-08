@@ -61,11 +61,27 @@ export function useBadgeDesigner() {
     syncPreview();
   }
 
+  async function waitForSceneSize(el, tries = 12) {
+    for (let i = 0; i < tries; i += 1) {
+      const { width, height } = el.getBoundingClientRect();
+      if (width > 8 && height > 8) return true;
+      await new Promise((r) => requestAnimationFrame(r));
+    }
+    return false;
+  }
+
   async function initScene() {
-    if (!sceneRef.value || scene3d.value) return;
-    const { BadgeScene3D } = await import('../core/BadgeScene3D.js');
-    scene3d.value = new BadgeScene3D(sceneRef.value);
-    scene3d.value.setProductType(productType.value);
+    if (!sceneRef.value) return;
+
+    await waitForSceneSize(sceneRef.value);
+
+    if (!scene3d.value) {
+      const { BadgeScene3D } = await import('../core/BadgeScene3D.js');
+      scene3d.value = new BadgeScene3D(sceneRef.value);
+      scene3d.value.setProductType(productType.value);
+    }
+
+    scene3d.value.resize();
     if (previewUrl.value) scene3d.value.updateTexture(previewUrl.value);
   }
 
@@ -116,10 +132,15 @@ export function useBadgeDesigner() {
       syncPreview();
     }
     if (tab === 'preview') {
-      await new Promise((r) => setTimeout(r, 50));
+      // 等 v-show 切到可见 + 布局完成后再挂载，避免移动端 0 尺寸黑屏
+      await new Promise((r) => requestAnimationFrame(r));
+      await new Promise((r) => setTimeout(r, 80));
       await initScene();
-      scene3d.value?.updateTexture(previewUrl.value);
       scene3d.value?.setAutoRotate(scene3dAutoRotate.value);
+      // 再补一次 resize，规避地址栏伸缩 / sticky 底栏导致的尺寸变化
+      await new Promise((r) => setTimeout(r, 120));
+      scene3d.value?.resize();
+      scene3d.value?.updateTexture(previewUrl.value);
     }
     if (tab === 'design') tipIndex.value = (tipIndex.value + 1) % 4;
   });

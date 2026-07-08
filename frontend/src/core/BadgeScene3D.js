@@ -12,6 +12,7 @@ export class BadgeScene3D {
   #meshGroup = new THREE.Group();
   #autoRotate = true;
   #floatAnim = true;
+  #baseY = 0;
   #controls = null;
 
   constructor(container) {
@@ -24,20 +25,31 @@ export class BadgeScene3D {
     this.camera = new THREE.PerspectiveCamera(42, 1, 0.1, 20);
     this.camera.position.set(0, 0.6, 3.2);
 
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: true,
+      powerPreference: 'high-performance',
+    });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.domElement.style.cssText = 'display:block;width:100%;height:100%;touch-action:none;';
     this.container.appendChild(this.renderer.domElement);
 
     this.#controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.#controls.enableDamping = true;
-    this.#controls.dampingFactor = 0.06;
+    this.#controls.dampingFactor = 0.08;
     this.#controls.enablePan = false;
-    this.#controls.minDistance = 1.8;
-    this.#controls.maxDistance = 6;
+    this.#controls.enableZoom = true;
+    this.#controls.enableRotate = true;
+    this.#controls.touches = {
+      ONE: THREE.TOUCH.ROTATE,
+      TWO: THREE.TOUCH.DOLLY_PAN,
+    };
+    this.#controls.minDistance = 1.6;
+    this.#controls.maxDistance = 7;
     this.#controls.autoRotate = true;
     this.#controls.autoRotateSpeed = 2.2;
-    this.#controls.target.set(0, 0.35, 0);
+    this.#controls.target.set(0, 0, 0);
 
     const ambient = new THREE.AmbientLight(0xffffff, 0.55);
     const key = new THREE.DirectionalLight(0xffd4f0, 1.1);
@@ -49,6 +61,7 @@ export class BadgeScene3D {
     this.scene.add(this.#meshGroup);
 
     this.#buildMesh('badge');
+    this.#fitToView();
     this.#startLoop();
     this.#observeResize();
     this.#handleResize();
@@ -63,7 +76,7 @@ export class BadgeScene3D {
     this.#controls.autoRotate = enabled;
     if (!enabled) {
       this.#floatAnim = false;
-      this.#meshGroup.position.y = 0;
+      this.#meshGroup.position.y = this.#baseY;
     } else {
       this.#floatAnim = true;
     }
@@ -89,10 +102,12 @@ export class BadgeScene3D {
       Math.abs(this.#meshGroup.scale.y) || 1,
       Math.sign(this.#meshGroup.scale.z) || 1,
     );
-    this.#meshGroup.position.set(0, 0, 0);
-    this.camera.position.set(0, 0.6, 3.2);
-    this.#controls.target.set(0, 0.35, 0);
-    this.#controls.update();
+    this.#fitToView();
+  }
+
+  resize() {
+    this.#handleResize(true);
+    this.#fitToView();
   }
 
   setProductType(type) {
@@ -210,7 +225,7 @@ export class BadgeScene3D {
       this.#animationId = requestAnimationFrame(animate);
 
       if (this.#floatAnim && this.#autoRotate) {
-        this.#meshGroup.position.y = Math.sin(Date.now() * 0.0015) * 0.04;
+        this.#meshGroup.position.y = this.#baseY + Math.sin(Date.now() * 0.0015) * 0.04;
       }
 
       this.#controls.update();
@@ -224,12 +239,39 @@ export class BadgeScene3D {
     this.#resizeObserver.observe(this.container);
   }
 
-  #handleResize() {
-    const { clientWidth, clientHeight } = this.container;
-    if (!clientWidth || !clientHeight) return;
+  #handleResize(forceFit = false) {
+    const rect = this.container.getBoundingClientRect();
+    const width = Math.max(1, Math.floor(rect.width || this.container.clientWidth || 0));
+    const height = Math.max(1, Math.floor(rect.height || this.container.clientHeight || 0));
+    if ((!width || !height) && !forceFit) return;
 
-    this.camera.aspect = clientWidth / clientHeight;
+    const w = width || 320;
+    const h = height || 360;
+
+    this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    this.renderer.setSize(clientWidth, clientHeight, false);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setSize(w, h, false);
+    this.renderer.domElement.style.width = '100%';
+    this.renderer.domElement.style.height = '100%';
+  }
+
+  #fitToView() {
+    this.#meshGroup.position.set(0, 0, 0);
+
+    const box = new THREE.Box3().setFromObject(this.#meshGroup);
+    const center = box.getCenter(new THREE.Vector3());
+    const size = box.getSize(new THREE.Vector3());
+
+    this.#meshGroup.position.set(-center.x, -center.y, -center.z);
+    this.#baseY = this.#meshGroup.position.y;
+
+    this.#controls.target.set(0, 0, 0);
+
+    const maxDim = Math.max(size.x, size.y, size.z);
+    const fovRad = (this.camera.fov * Math.PI) / 180;
+    const distance = (maxDim / 2 / Math.tan(fovRad / 2)) * 1.35;
+    this.camera.position.set(0, 0, Math.max(distance, 2.5));
+    this.#controls.update();
   }
 }
