@@ -1,0 +1,139 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: paji-mysql
+    restart: unless-stopped
+    ports:
+      - "3307:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: paji_cloud
+      MYSQL_USER: paji
+      MYSQL_PASSWORD: paji123
+    volumes:
+      - paji-mysql-data:/var/lib/mysql
+      - ./backend/sql/paji.sql:/docker-entrypoint-initdb.d/init.sql
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci --init-connect='SET NAMES utf8mb4'
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot123"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - paji-net
+
+  # Redis 预留（当前业务未接入，可注释掉避免拉取失败）
+  # redis:
+  #   image: redis:7-alpine
+  #   container_name: paji-redis
+  #   restart: unless-stopped
+  #   ports:
+  #     - "6380:6379"
+  #   networks:
+  #     - paji-net
+
+  paji-auth:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      args:
+        MODULE: paji-auth
+        JAR_PATH: paji-auth/target/paji-auth-1.0.0.jar
+    container_name: paji-auth
+    restart: unless-stopped
+    environment:
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_USER: paji
+      MYSQL_PASSWORD: paji123
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - paji-net
+
+  paji-business:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      args:
+        MODULE: paji-modules/paji-business
+        JAR_PATH: paji-modules/paji-business/target/paji-business-1.0.0.jar
+    container_name: paji-business
+    restart: unless-stopped
+    environment:
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_USER: paji
+      MYSQL_PASSWORD: paji123
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - paji-net
+
+  paji-system:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      args:
+        MODULE: paji-modules/paji-system
+        JAR_PATH: paji-modules/paji-system/target/paji-system-1.0.0.jar
+    container_name: paji-system
+    restart: unless-stopped
+    environment:
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_USER: paji
+      MYSQL_PASSWORD: paji123
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - paji-net
+
+  paji-gateway:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      args:
+        MODULE: paji-gateway
+        JAR_PATH: paji-gateway/target/paji-gateway-1.0.0.jar
+    container_name: paji-gateway
+    restart: unless-stopped
+    ports:
+      - "9080:9080"
+    environment:
+      SERVER_PORT: 9080
+      PAJI_AUTH_HOST: paji-auth
+      PAJI_AUTH_PORT: 9200
+      PAJI_BUSINESS_HOST: paji-business
+      PAJI_BUSINESS_PORT: 9201
+      PAJI_SYSTEM_HOST: paji-system
+      PAJI_SYSTEM_PORT: 9202
+    depends_on:
+      - paji-auth
+      - paji-business
+      - paji-system
+    networks:
+      - paji-net
+
+  paji-frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: paji-frontend
+    restart: unless-stopped
+    ports:
+      - "9088:80"
+    depends_on:
+      - paji-gateway
+    networks:
+      - paji-net
+
+networks:
+  paji-net:
+    driver: bridge
+
+volumes:
+  paji-mysql-data:

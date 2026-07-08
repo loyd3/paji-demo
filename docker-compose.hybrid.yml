@@ -1,0 +1,38 @@
+# 混合部署：MySQL + Nginx 前端（后端 JAR 在宿主机运行）
+# 适用：Docker Hub 拉取困难，或快速本地验证
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: paji-mysql
+    restart: unless-stopped
+    ports:
+      - "3307:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: paji_cloud
+      MYSQL_USER: paji
+      MYSQL_PASSWORD: paji123
+    volumes:
+      - paji-mysql-data:/var/lib/mysql
+      - ./backend/sql/paji.sql:/docker-entrypoint-initdb.d/init.sql
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot123"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  paji-frontend:
+    image: nginx:latest
+    container_name: paji-frontend
+    restart: unless-stopped
+    ports:
+      - "9088:80"
+    volumes:
+      - ./frontend/dist:/usr/share/nginx/html:ro
+      - ./frontend/nginx.host.conf:/etc/nginx/conf.d/default.conf:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  paji-mysql-data:

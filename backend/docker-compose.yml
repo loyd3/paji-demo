@@ -1,0 +1,32 @@
+# 仅启动 MySQL + Redis（本地开发后端时使用）
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: paji-mysql
+    restart: unless-stopped
+    ports:
+      - "3307:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: paji_cloud
+      MYSQL_USER: paji
+      MYSQL_PASSWORD: paji123
+    volumes:
+      - paji-mysql-data:/var/lib/mysql
+      - ./sql/paji.sql:/docker-entrypoint-initdb.d/init.sql
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot123"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    container_name: paji-redis
+    restart: unless-stopped
+    ports:
+      - "6380:6379"
+
+volumes:
+  paji-mysql-data:

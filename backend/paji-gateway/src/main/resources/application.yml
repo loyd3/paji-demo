@@ -1,0 +1,32 @@
+server:
+  port: ${SERVER_PORT:9080}
+
+spring:
+  application:
+    name: paji-gateway
+  cloud:
+    gateway:
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowedOriginPatterns: "*"
+            allowedMethods: "*"
+            allowedHeaders: "*"
+            allowCredentials: true
+      routes:
+        - id: paji-auth
+          uri: http://${PAJI_AUTH_HOST:localhost}:${PAJI_AUTH_PORT:9200}
+          predicates:
+            - Path=/auth/**
+        - id: paji-business
+          uri: http://${PAJI_BUSINESS_HOST:localhost}:${PAJI_BUSINESS_PORT:9201}
+          predicates:
+            - Path=/api/**
+        - id: paji-system
+          uri: http://${PAJI_SYSTEM_HOST:localhost}:${PAJI_SYSTEM_PORT:9202}
+          predicates:
+            - Path=/system/**
+
+logging:
+  level:
+    org.springframework.cloud.gateway: INFO

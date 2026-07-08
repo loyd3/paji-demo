@@ -1,0 +1,14 @@
+{
+  "name": "paji",
+  "private": true,
+  "version": "2.0.0",
+  "scripts": {
+    "dev": "npm run dev --prefix frontend",
+    "build": "npm run build --prefix frontend",
+    "docker:up": "docker compose up -d --build",
+    "docker:hybrid": "powershell -ExecutionPolicy Bypass -File scripts/deploy-hybrid.ps1",
+    "docker:down": "docker compose down && docker compose -f docker-compose.hybrid.yml down",
+    "docker:logs": "docker compose logs -f",
+    "infra:up": "docker compose -f backend/docker-compose.yml up -d"
+  }
+}
