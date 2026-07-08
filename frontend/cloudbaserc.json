@@ -1,0 +1,20 @@
+{
+  "envId": "joe-cloud-d6g0usvrs92b2b7cd",
+  "version": "2.0",
+  "$schema": "https://framework-1258016615.tcloudbaseapp.com/schema/latest.json",
+  "framework": {
+    "name": "paji-frontend",
+    "plugins": {
+      "client": {
+        "use": "@cloudbase/framework-plugin-website",
+        "inputs": {
+          "buildCommand": "npm run build",
+          "outputPath": "dist",
+          "installCommand": "npm install --ignore-scripts",
+          "cloudPath": "/",
+          "ignore": [".git", ".github", "node_modules", "README.md", "dist"]
+        }
+      }
+    }
+  }
+}

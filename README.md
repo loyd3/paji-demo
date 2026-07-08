@@ -41,18 +41,26 @@ paji/
 
 设计页 / Live2D / 平面 / 3D 预览可独立托管。保存稿、下单、管理后台仍依赖后端 API。
 
-### 方案 A：Vercel（推荐，免费长期公网）
+### 国内面试演示（免费，推荐）
 
-1. 打开终端执行：
+> Gitee Pages 已下线，仓库里看不到该入口是正常的。
+
+推荐用 **腾讯云 CloudBase 静态托管**（有免费额度），步骤见 [docs/deploy-cn-free.md](docs/deploy-cn-free.md)：
+
+```bash
+npm run build
+# 再把 frontend/dist 上传到 CloudBase「静态网站托管」
+```
+
+当场演示也可用本机预览（同 WiFi / 投屏）最稳。
+
+### 方案 A：Vercel（海外免费）
 
 ```bash
 npm run deploy:web
 ```
 
-2. 首次会弹出浏览器登录 Vercel；登录完成后自动得到类似  
-   `https://xxx.vercel.app` 的永久演示地址。
-
-本地也可在 Vercel 网站 Import 本仓库，Root Directory 选 `frontend`。
+地址类似 `https://xxx.vercel.app`（大陆访问常需代理）。
 
 ### 方案 B：临时公网隧道（本机在线时分享）
 
@@ -63,15 +71,15 @@ npm run preview --prefix frontend -- --host 0.0.0.0 --port 4173
 npx --yes cloudflared@latest tunnel --url http://127.0.0.1:4173
 ```
 
-会生成 `https://xxxx.trycloudflare.com`，关终端即失效。
+会生成临时链接，关终端即失效。
 
 ### 方案 C：全栈上云（含登录 / 下单）
 
-需要一台带 Docker 的云主机（阿里云 / 腾讯云 / Railway 等）：
+需要一台带 Docker 的云主机（阿里云 / 腾讯云等）：
 
 ```bash
 docker compose up -d --build
-# 开放 9088（前端）与 9080（可选直接打网关）
+# 开放 9088（前端）
 ```
 
 ## Docker 本地部署
